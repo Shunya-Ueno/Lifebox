@@ -2,11 +2,19 @@
 
 実装の各 Phase 完了時・リリース前に確認する。`[ ]` を埋めながら使う。
 
+## バックエンド基盤フェーズの結果（2026-06-04）
+- [x] `npm run lint` 通過
+- [x] `npm run typecheck` 通過
+- [x] `npm test` 通過（18件）
+- [x] `npm run build` 成功
+- [ ] ローカル Supabase 起動・migration 適用（**未実行**: Docker レジストリがネットワーク遮断）
+- [ ] DB スキーマからの型自動生成（**未実行**: 同上。`database.types.ts` は手書きで暫定対応）
+
 ## 0. コマンド検証（毎回）
 - [ ] `npm run lint` がエラーなく通る
 - [ ] `npm run typecheck`（または `npx tsc --noEmit`）が通る
-- [ ] `npm run build` が成功する
-- [ ] `npm test` が通る（テストがある場合）
+- [ ] `npm run build` が成功する（`.env.local` に `NEXT_PUBLIC_SUPABASE_*` が必要）
+- [ ] `npm test` が通る
 
 ## 1. 認証
 - [ ] Sign up できる（メール＋パスワード）
@@ -51,14 +59,15 @@
 - [ ] 作成できる
 - [ ] 編集できる
 - [ ] 削除できる
-- [ ] 予定支出 / 確定支出を区別できる
-- [ ] 予測支出合計に planned + confirmed が含まれる
+- [ ] 予定(planned) / 実績(actual) を区別できる
+- [ ] 予測支出合計に planned + actual が含まれる
+- [ ] amount_yen は正の数のみ（0以下を拒否）
 
 ## 7. 手入力収入 (incomes)
 - [ ] 作成できる
 - [ ] 編集できる
 - [ ] 削除できる
-- [ ] 予定収入 / 確定収入を区別できる
+- [ ] 予定(planned) / 実績(actual) を区別できる
 - [ ] 手入力収入のみが保存される（シフト給与は入っていない）
 
 ## 8. 月間設定 (monthly_settings)

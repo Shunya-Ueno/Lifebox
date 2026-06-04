@@ -83,24 +83,25 @@ MVPで実装するもの:
 
 ## 5. ディレクトリ方針
 
+`src/` 配下に置き、データアクセス・ロジックは **feature 単位** でまとめる。
+
 ```
-/app                    # Next.js App Router（ルーティング・ページ・Server Actions）
-  /(auth)               # 認証関連ルート
-  /(app)                # 認証後のアプリ本体（カレンダー中心）
-/components             # 再利用可能なUIコンポーネント
-  /ui                   # shadcn/ui 生成コンポーネント
-/lib                    # ドメインロジック・データアクセス層
-  /supabase             # Supabaseクライアント（server / client / middleware）
-  /db                   # データアクセス（queries / mutations）
-  /domain               # 集計・計算ロジック（給与計算・サマリー計算）
-  /validation           # Zodスキーマ
-/types                  # 共有型定義
-/docs                   # 本ドキュメント群
-/supabase              # マイグレーション・RLSポリシー（SQL）
+src/
+  app/                  # Next.js App Router（(auth) / (app) / layout / globals.css）
+  features/             # 機能単位（auth / events / shifts / expenses / incomes / monthly-summary）
+    <feature>/          #   queries.ts（取得） / mutations.ts（変更） / calc.ts（純粋関数）
+  lib/
+    supabase/           # クライアント（server / client / middleware）
+    validation/         # Zod スキーマ
+    env.ts              # 環境変数検証 / format.ts
+  types/                # 共有型（database.types.ts）
+middleware.ts           # セッション維持・認証ガード
+supabase/migrations/    # マイグレーション・RLS・トリガー（SQL）
+docs/                   # 本ドキュメント群
 ```
 
 **UIコンポーネントから直接、複雑なDBアクセスを書かない。**
-データ取得・バリデーション・集計ロジックを `lib/` に分離する。
+データ取得は各 feature の `queries.ts` / `mutations.ts`、集計・給与計算は `calc.ts`（純粋関数）に分離する。
 
 詳細は `docs/ARCHITECTURE.md` を参照。
 
@@ -217,5 +218,12 @@ npm test            # テストが存在する場合
 
 ## 13. 現状
 
-- リポジトリはドキュメントのみ存在（アプリケーションコード未実装）。
-- 次の着手内容は `docs/IMPLEMENTATION_PLAN.md` の Phase 1 を参照。
+- **バックエンド基盤を実装済み**（2026-06-04）。
+  - Next.js 16 / React 19 / TS 6 / Tailwind 4 / Zod 4（pm: npm、ESLint は 9系に固定）。
+  - DB マイグレーション `supabase/migrations/0001_init.sql`（6テーブル・制約・index・RLS・updated_at/プロフィール自動作成トリガー）。
+  - Supabase クライアント（server/client/middleware）・認証（signUp/login/logout・ルート保護）・環境変数検証。
+  - feature 単位のデータアクセス層、Zod バリデーション、給与計算・月間サマリー集計（純粋関数）、単体テスト18件。
+  - `lint` / `typecheck` / `test` / `build` はすべて通過。
+- **未実行**: ローカル Supabase 起動・migration 適用・型自動生成（Docker レジストリがネットワーク遮断のため）。
+  Docker 可能な環境で `npm run db:reset` → `npm run db:types` を実行すること（`docs/SETUP.md`）。
+- 次の着手内容（フロントエンド: カレンダー UI・各 CRUD フォーム）は `docs/IMPLEMENTATION_PLAN.md` の Phase 5〜7 を参照。

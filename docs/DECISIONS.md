@@ -63,3 +63,57 @@
 
 ## 2026-06-04 | Assumption | 認証はメール＋パスワードのみ（MVP）
 - 仮定: OAuth/マジックリンクは MVP では入れない。必要になれば追加。
+
+---
+
+## バックエンド基盤実装フェーズ（2026-06-04 追記）
+
+## 2026-06-04 | Decision | events / shifts の時刻は date+time ではなく timestamptz の start_at/end_at
+- 背景: バックエンド実装着手にあたり、開始/終了を1つの絶対時刻で持つ方が予定・夜勤またぎ・並び替えを単純に扱える。
+- 結論: `events.start_at/end_at`、`shifts.start_at/end_at` を `timestamptz` とし、`end_at > start_at` を DB 制約で保証。
+  これにより夜勤（日付またぎ）の特別扱いが不要になり、`worked_minutes = (end_at - start_at)` で算出できる。
+- 影響: 初版 DATA_MODEL の `event_date/shift_date + start_time/end_time` 案から変更。DATA_MODEL.md を更新済み。
+
+## 2026-06-04 | Decision | カテゴリ・ステータスは CHECK 制約付き text で表現
+- events.category: school/work/hobby/date/shopping/other
+- shifts.status: planned/completed/cancelled
+- expenses.category: food/transport/entertainment/study/medical/shopping/housing/utilities/other
+- expenses.status / incomes.status: planned/actual
+- 背景: PostgreSQL enum 型はマイグレーションでの値追加が煩雑。MVP では CHECK 制約付き text が拡張容易。
+- 結論: text + CHECK で実装し、アプリ側 Zod enum と一致させる。
+
+## 2026-06-04 | Decision | expenses/incomes は amount_yen > 0、status は planned/actual
+- 背景: タスク指定に合わせ、金額は正の整数のみ。支出/収入の区別はテーブル種別で表す。
+- 結論: `amount_yen > 0` を DB 制約・Zod の双方で保証。`status` は予定(planned)/実績(actual)。
+  予測収入・予測支出は planned/actual の両方を合算する（予測値として扱う）。
+
+## 2026-06-04 | Decision | monthly_settings は month_start(date) を月初日に固定し (user_id, month_start) で一意
+- 背景: タスク指定。年・月の2カラムより、月初日1カラムの方が範囲計算・upsert が単純。
+- 結論: `month_start` に `date_trunc('month', month_start)::date = month_start` の CHECK を付け、月初日のみ許可。
+  `unique(user_id, month_start)`。Zod 側も `YYYY-MM-01` を要求。
+
+## 2026-06-04 | Decision | シフト給与の端数処理は floor（1円未満切り捨て）・件ごと（再確認）
+- 結論: `shift_income = Math.floor(net_minutes * hourly_wage_yen / 60)`。整数演算で件ごとに floor し合算。
+  実装: `src/features/shifts/calc.ts`。テスト: `calc.test.ts`（端数・休憩・cancelled除外を網羅）。
+
+## 2026-06-04 | Assumption | 月範囲の境界は UTC 基準で生成（MVP簡易）
+- 背景: timestamptz 採用に伴い、月の所属判定に境界 ISO が必要。
+- 仮定: `monthRange()` は `Date.UTC` で月初〜翌月初を生成し、`start_at` を `[startIso, nextStartIso)` で絞る。
+  expenses/incomes は date カラムを `[firstDate, lastDate]` で絞る。
+- 将来: 厳密な JST 月境界が必要になれば `month-range.ts` を調整（要 DECISIONS 追記）。
+
+## 2026-06-04 | Decision | ディレクトリは src/ + features 単位（タスク指定）
+- 結論: `src/app`, `src/features/<domain>`, `src/lib`, `src/types` を採用。
+  データアクセスは feature ごとに `queries.ts` / `mutations.ts`。集計は `src/features/monthly-summary`、
+  給与計算は `src/features/shifts/calc.ts`。初版 ARCHITECTURE の `/lib/db`・`/lib/domain` 案から更新。
+
+## 2026-06-04 | Decision | ESLint は 9.x に固定（ESLint 10 は Next 16 lint スタックと非互換）
+- 背景: ESLint 10 が `context.getFilename` 等の旧 API を削除し、eslint-config-next 16 同梱の eslint-plugin-react が起動時エラー。
+- 結論: `eslint@^9.39.4` に固定（eslint-config-next の peer は `>=9`）。他は当環境の安定版（Next 16 / React 19 / TS 6 / Tailwind 4 / Zod 4）を採用。
+
+## 2026-06-04 | Note | ローカル Supabase をネットワーク制約で起動できず（未実行項目）
+- 背景: `supabase start` が必要とする Docker イメージ（public.ecr.aws/supabase/* および docker.io）取得が
+  本実行環境のネットワークポリシーで 403（Host not in allowlist）。
+- 影響: ローカル DB へのマイグレーション適用・`supabase gen types` による型生成・E2E 動作確認は未実行。
+- 代替: `database.types.ts` を migration に合わせ手書き。型生成コマンドは SETUP.md に記載。
+  ネットワーク許可のある環境／クラウドプロジェクトで `npm run db:reset` → `npm run db:types` を実行すること。

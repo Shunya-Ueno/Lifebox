@@ -25,32 +25,47 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 
 ## 3. プロジェクト初期化（Phase 0 / 新規時）
 
-着手時に各ツールの最新安定版・推奨手順を確認したうえで実施する。概略:
+プロジェクトは **初期化済み**（バックエンド基盤フェーズで構築）。依存をインストールするだけ:
 
 ```bash
-# Next.js (App Router, TypeScript, Tailwind) で作成
-# 例: npx create-next-app@latest lifebox --ts --tailwind --app --eslint --src-dir=false
-# shadcn/ui 初期化
-# 例: npx shadcn@latest init
-# 必要パッケージ
-# 例: npm i @supabase/supabase-js @supabase/ssr zod react-hook-form @hookform/resolvers
+npm install
 ```
 
-> 実際のフラグ・コマンド名はバージョンで変わるため、公式の現行手順を確認すること。
+> shadcn/ui は UI フェーズで `npx shadcn@latest init` により導入予定（未導入）。
 
 ## 4. Supabase セットアップ（Phase 1）
 
-1. Supabase プロジェクトを作成し、URL と anon key を取得 → `.env.local` へ。
-2. マイグレーションを適用（`/supabase/migrations`）。
-   - テーブル: profiles, events, shifts, expenses, incomes, monthly_settings
-   - 全テーブルに RLS ポリシー（`DATA_MODEL.md §8`）
-   - `auth.users` → `profiles` 自動作成トリガー
-3. Supabase CLI を使う場合の例:
+スキーマの正本は `supabase/migrations/0001_init.sql`（テーブル・制約・index・RLS・トリガー）。
+
+### A. ローカル（Docker + Supabase CLI）
+
+```bash
+npm run db:start          # = npx supabase start（ローカル Supabase 一式を起動）
+npm run db:reset          # migrations を空DBへ適用（やり直し）
+npm run db:types          # = npx supabase gen types typescript --local > src/types/database.types.ts
+```
+
+`supabase start` の出力に表示される `API URL` と `anon key` を `.env.local` に設定する。
+
+> ⚠️ 本リポジトリを構築した実行環境では、Docker イメージレジストリ
+> （`public.ecr.aws/supabase/*` および `docker.io`）がネットワークポリシーで遮断されており
+> （403 Host not in allowlist）、`supabase start` を完了できなかった。
+> そのため `src/types/database.types.ts` は migration に合わせて **手書き** している。
+> Docker レジストリにアクセスできる環境では上記コマンドで型を再生成し、手書き分と差し替えること。
+
+### B. クラウド（Supabase プロジェクト）
+
+1. Supabase プロジェクトを作成し、Project URL と anon key を取得 → `.env.local` へ。
+2. マイグレーションを適用:
    ```bash
-   # npx supabase link --project-ref <ref>
-   # npx supabase db push
+   npx supabase link --project-ref <ref>
+   npx supabase db push
    ```
-4. RLS が有効であることをダッシュボードで確認。
+3. 型生成（リモート）:
+   ```bash
+   npx supabase gen types typescript --project-id <ref> > src/types/database.types.ts
+   ```
+4. RLS が全テーブルで有効・自分の行のみ操作可能であることをダッシュボードで確認。
 
 ## 5. 開発サーバー
 
@@ -62,11 +77,14 @@ npm run dev
 ## 6. 検証コマンド（コミット前に必ず）
 
 ```bash
-npm run lint
-npm run typecheck   # 無ければ npx tsc --noEmit
-npm run build
-npm test            # テストがある場合
+npm run lint        # ESLint
+npm run typecheck   # tsc --noEmit
+npm run build       # 本番ビルド（NEXT_PUBLIC_SUPABASE_* が必要）
+npm test            # vitest（単体テスト）
 ```
+
+> `build` は `src/lib/env.ts` が公開環境変数を検証するため、`.env.local` に
+> `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` が必要。
 
 詳細は `QA_CHECKLIST.md`。
 

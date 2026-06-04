@@ -17,6 +17,22 @@
 
 > 着手時に各パッケージの現在の安定版を確認すること。既存 `package.json`/lockfile がある場合はそれに従い、理由なく依存やパッケージマネージャーを変更しない。
 
+### 採用バージョン（2026-06-04 バックエンド基盤実装時の安定版）
+
+パッケージマネージャーは **npm**（lockfile が無かったため）。
+
+| パッケージ | バージョン | 備考 |
+|---|---|---|
+| next | ^16.2.7 | App Router / Turbopack |
+| react / react-dom | ^19.2.7 | |
+| typescript | ^6.0.3 | `baseUrl` は非推奨のため未使用（`paths` のみ） |
+| tailwindcss | ^4.3.0 | CSS-first（`@import "tailwindcss"` + `@tailwindcss/postcss`） |
+| @supabase/ssr / supabase-js | ^0.10.3 / ^2.107.0 | |
+| zod | ^4.4.3 | `z.iso.datetime` / `z.iso.date` |
+| react-hook-form / @hookform/resolvers | ^7.77.0 / ^5.4.0 | フォーム（UI フェーズで使用） |
+| eslint | ^9.39.4 | **9系に固定**（ESLint 10 は eslint-config-next 16 同梱プラグインと非互換。DECISIONS 参照） |
+| vitest | ^4.1.8 | 単体テスト |
+
 ## レイヤリング方針
 
 UIから直接、複雑なDBアクセスや集計を書かない。3層に分離する。
@@ -60,50 +76,58 @@ UIから直接、複雑なDBアクセスや集計を書かない。3層に分離
 
 ## Supabaseクライアント構成
 
-`@supabase/ssr` を用い、用途別にクライアントを分ける（着手時に最新の推奨APIを確認）。
+`@supabase/ssr` を用い、用途別にクライアントを分ける。いずれも **anon key のみ** 使用。
 
 ```
-lib/supabase/
+src/lib/supabase/
   server.ts       # Server Components / Server Actions 用（cookieベース）
-  client.ts       # クライアントコンポーネント用（必要な場合のみ）
-  middleware.ts   # セッション更新用ヘルパー（middleware.ts から利用）
+  client.ts       # クライアントコンポーネント用
+  middleware.ts   # updateSession（root middleware.ts から利用）
 ```
 
-- `middleware.ts`（ルート）でセッションを維持し、未認証は `/login` へリダイレクト。
-- 環境変数: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`（詳細 `SETUP.md`）。
-- service role キーはクライアントに絶対に出さない。MVPでは原則使用しない（RLSで完結）。
+- ルート `middleware.ts` が `updateSession` を呼び、セッション cookie を更新しつつ
+  未認証は `/login`、認証済みが `/login`・`/signup` に来たら `/` へリダイレクト。
+- 環境変数は `src/lib/env.ts` が Zod で検証（`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`）。
+- **service_role キーはクライアントに絶対に出さない。** MVP のアプリ実行では使用しない（RLS で完結）。
 
-## ディレクトリ構成
+## ディレクトリ構成（実装済み）
+
+feature 単位でデータアクセス・ロジックをまとめる。
 
 ```
-/app
-  /(auth)
-    /login/page.tsx
-    /signup/page.tsx
-  /(app)
-    /page.tsx                # ホーム（サマリー＋カレンダー＋選択日詳細）
-    /settings/page.tsx       # 月初残高など（最小・任意）
-  /layout.tsx
-  /globals.css
-/components
-  /ui                        # shadcn/ui
-  /calendar                  # カレンダー、日付セル
-  /summary                   # 月間サマリー
-  /day-detail                # 選択日詳細（Bottom Sheet/パネル）
-  /forms                     # 予定/シフト/支出/収入フォーム
-/lib
-  /supabase                  # server.ts / client.ts / middleware.ts
-  /db                        # queries.ts / mutations.ts（種別ごとに分割可）
-  /domain                    # payroll.ts（給与）/ summary.ts（集計）/ date.ts
-  /validation                # zod スキーマ（event/shift/expense/income/settings）
-  /utils                     # フォーマッタ（通貨・時間）など
-/types                       # 共有型（DB行型・ドメイン型）
-/supabase
-  /migrations                # SQL マイグレーション
-  /policies                  # RLS（migrations に含めてもよい）
-/docs                        # 本ドキュメント群
-middleware.ts                # セッション維持・認証ガード
+src/
+  app/
+    (auth)/login/page.tsx
+    (auth)/signup/page.tsx
+    (app)/page.tsx              # 保護されたホーム（当月サマリー表示）
+    layout.tsx
+    globals.css
+  features/
+    auth/         queries.ts (getUser/Session/requireUser), actions.ts (login/signUp/logout), AuthForm.tsx
+    events/       queries.ts / mutations.ts
+    shifts/       queries.ts / mutations.ts / calc.ts(+calc.test.ts)   # 給与計算（純粋関数）
+    expenses/     queries.ts / mutations.ts
+    incomes/      queries.ts / mutations.ts
+    monthly-summary/
+                  calc.ts(+calc.test.ts)   # 集計（純粋関数）
+                  month-range.ts           # 月範囲ヘルパー
+                  queries.ts               # 月データ取得→集計
+                  settings.ts              # monthly_settings 取得/upsert
+  lib/
+    supabase/     server.ts / client.ts / middleware.ts
+    validation/   index.ts                 # Zod スキーマ（event/shift/expense/income/setting/credentials）
+    env.ts                                  # 環境変数検証
+    format.ts                               # 通貨・時間フォーマッタ
+  types/
+    database.types.ts                       # DB 型（Supabase CLI 生成 or 手書き）
+middleware.ts                               # セッション維持・認証ガード
+supabase/
+  config.toml
+  migrations/0001_init.sql                  # テーブル・制約・index・RLS・トリガー
 ```
+
+> 集計・給与計算は純粋関数（`*/calc.ts`）に隔離し、DB に依存させない（テスト容易）。
+> 将来 shadcn/ui のコンポーネントは `src/components/ui` に追加する（UI フェーズ）。
 
 ## 状態管理
 
