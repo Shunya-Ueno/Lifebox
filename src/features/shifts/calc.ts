@@ -43,3 +43,29 @@ export function shiftIncomeYen(shift: ShiftForCalc): number {
 export function isShiftCounted(shift: Pick<ShiftForCalc, "status">): boolean {
   return shift.status !== "cancelled";
 }
+
+/**
+ * フォーム入力中の給与プレビュー（純粋関数）。
+ * datetime-local の値（壁時計=UTC として扱う）と休憩・時給から給与を算出する。
+ * 入力が不完全・不正（end <= start 等）の場合は null を返す。
+ */
+export function shiftIncomePreviewYen(input: {
+  startAtIso: string;
+  endAtIso: string;
+  breakMinutes: number;
+  hourlyWageYen: number;
+}): number | null {
+  const { startAtIso, endAtIso, breakMinutes, hourlyWageYen } = input;
+  if (!startAtIso || !endAtIso) return null;
+  if (!Number.isFinite(breakMinutes) || breakMinutes < 0) return null;
+  if (!Number.isFinite(hourlyWageYen) || hourlyWageYen < 0) return null;
+  const worked = workedMinutes(startAtIso, endAtIso);
+  if (worked <= 0) return null;
+  return shiftIncomeYen({
+    start_at: startAtIso,
+    end_at: endAtIso,
+    break_minutes: breakMinutes,
+    hourly_wage_yen: hourlyWageYen,
+    status: "planned",
+  });
+}

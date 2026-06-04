@@ -1,73 +1,62 @@
 import { getCurrentUser } from "@/features/auth/queries";
-import { logout } from "@/features/auth/actions";
+import { getProfile } from "@/features/profile/queries";
+import { listEventsByMonth } from "@/features/events/queries";
+import { listShiftsByMonth } from "@/features/shifts/queries";
+import { listIncomesByMonth } from "@/features/incomes/queries";
+import { listExpensesByMonth } from "@/features/expenses/queries";
+import { getMonthlySetting } from "@/features/monthly-summary/settings";
 import { getMonthlySummary } from "@/features/monthly-summary/queries";
-import { formatYen, formatSignedYen, formatMinutes } from "@/lib/format";
+import { monthRange } from "@/features/monthly-summary/month-range";
+import { HomeClient } from "@/features/calendar/HomeClient";
 
-/**
- * ホーム（MVP バックエンド段階の最小表示）。
- * 本来は「サマリー → カレンダー → 選択日詳細 → 追加」の構成（docs/UX_SPEC.md）。
- * フロントエンドの本実装は次フェーズで行う。ここでは集計の動作確認用に
- * 当月の月間サマリーを表示する。
- */
-export default async function HomePage() {
+/** 表示する年月を searchParams から決定（無効なら当月）。 */
+function resolveYearMonth(y?: string, m?: string) {
+  const now = new Date();
+  const year = Number(y);
+  const month = Number(m);
+  const validYear = Number.isInteger(year) && year >= 2000 && year <= 2100;
+  const validMonth = Number.isInteger(month) && month >= 1 && month <= 12;
+  return {
+    year: validYear ? year : now.getFullYear(),
+    month: validMonth ? month : now.getMonth() + 1,
+  };
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ y?: string; m?: string }>;
+}) {
+  const sp = await searchParams;
+  const { year, month } = resolveYearMonth(sp.y, sp.m);
+  const { monthStart } = monthRange(year, month);
+
   const user = await getCurrentUser();
 
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const summary = await getMonthlySummary(year, month);
-
-  const rows: { label: string; value: string }[] = [
-    { label: "月初残高", value: formatYen(summary.opening_balance_yen) },
-    { label: "シフト給与予測", value: formatYen(summary.shift_income_yen) },
-    { label: "手入力収入", value: formatYen(summary.manual_income_yen) },
-    { label: "予測収入合計", value: formatYen(summary.projected_income_yen) },
-    { label: "予測支出合計", value: formatYen(summary.projected_expense_yen) },
-    {
-      label: "月間予測収支",
-      value: formatSignedYen(summary.projected_net_cashflow_yen),
-    },
-    { label: "シフト回数", value: `${summary.shifts_count} 回` },
-    { label: "労働時間", value: formatMinutes(summary.working_minutes) },
-  ];
+  const [profile, events, shifts, incomes, expenses, setting, summary] =
+    await Promise.all([
+      getProfile(),
+      listEventsByMonth(year, month),
+      listShiftsByMonth(year, month),
+      listIncomesByMonth(year, month),
+      listExpensesByMonth(year, month),
+      getMonthlySetting(monthStart),
+      getMonthlySummary(year, month),
+    ]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 p-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Lifebox</h1>
-          <p className="text-xs text-gray-500">{user?.email}</p>
-        </div>
-        <form action={logout}>
-          <button type="submit" className="text-sm underline">
-            ログアウト
-          </button>
-        </form>
-      </header>
-
-      <section className="rounded-lg border border-gray-200 p-4">
-        <p className="text-sm text-gray-500">
-          {year}年{month}月 月末予測残高
-        </p>
-        <p className="text-3xl font-bold">
-          {formatYen(summary.projected_month_end_balance_yen)}
-        </p>
-      </section>
-
-      <section className="rounded-lg border border-gray-200">
-        <dl className="divide-y divide-gray-100">
-          {rows.map((r) => (
-            <div key={r.label} className="flex justify-between px-4 py-2 text-sm">
-              <dt className="text-gray-600">{r.label}</dt>
-              <dd className="font-medium">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <p className="text-xs text-gray-400">
-        ※ カレンダー・日別詳細・各種フォームは次フェーズで実装します。
-      </p>
-    </main>
+    <HomeClient
+      year={year}
+      month={month}
+      summary={summary}
+      events={events}
+      shifts={shifts}
+      incomes={incomes}
+      expenses={expenses}
+      monthStart={monthStart}
+      openingBalanceYen={setting?.opening_balance_yen ?? 0}
+      userEmail={user?.email ?? null}
+      displayName={profile?.display_name ?? null}
+    />
   );
 }

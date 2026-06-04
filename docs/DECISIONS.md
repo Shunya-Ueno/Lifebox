@@ -117,3 +117,56 @@
 - 影響: ローカル DB へのマイグレーション適用・`supabase gen types` による型生成・E2E 動作確認は未実行。
 - 代替: `database.types.ts` を migration に合わせ手書き。型生成コマンドは SETUP.md に記載。
   ネットワーク許可のある環境／クラウドプロジェクトで `npm run db:reset` → `npm run db:types` を実行すること。
+
+---
+
+## フロントエンド実装フェーズ（2026-06-04 追記）
+
+## 2026-06-04 | Decision | カレンダーは外部ライブラリを使わず自作する
+- 比較:
+  - 外部ライブラリ（react-day-picker / FullCalendar 等）: 日付選択や月送りは得意だが、
+    「日付セルに収入(+)・支出(−)・ラベルを出す」「セルを完全にカスタムUIにする」用途では
+    セルレンダリングの上書きやスタイル調整のコストが高く、依存とバンドルも増える。
+    FullCalendar は高機能だが MVP には過剰（DnD 不要）。
+  - 自作: 必要なのは「月マトリクス生成・前月/翌月/今日・日付選択・日別集計表示」のみで、
+    純粋関数 `buildMonthMatrix` + ボタングリッドで十分。セル表示を完全に制御でき、
+    「時間＞お金」を表現するカスタムUI（符号付き収支・ラベル）に最適。
+- 結論: **自作**。`src/features/calendar/calc.ts`（純粋関数・テスト済）＋ `CalendarGrid.tsx`。
+  日付/月の計算は UTC 基準で決定的にし、単体テスト可能にした。
+
+## 2026-06-04 | Decision | shadcn/ui はレジストリCLIではなく規約準拠で手動ベンダリング
+- 背景: shadcn のレジストリ（ui.shadcn.com）が本環境のネットワークポリシーで 403。CLI/`init` が使えない。
+- 結論: shadcn が依存する素（Radix UI / class-variance-authority / clsx / tailwind-merge / lucide-react / sonner）
+  を npm から導入し、`src/components/ui/*` に shadcn New York 規約準拠のコンポーネントを手書きで配置。
+  `components.json` も用意し、ネットワーク許可環境では今後 `npx shadcn@latest add <c>` も使える。
+- 追加コンポーネント（必要最小限）: button, card, input, textarea, label, badge, select, dialog, sheet,
+  alert-dialog, dropdown-menu, tabs, skeleton, sonner(toaster)。
+- Tailwind v4 のため、デザイントークンは `globals.css` の `:root` + `@theme inline` で定義。
+
+## 2026-06-04 | Decision | 日時は「壁時計をUTCとして保存・表示」する（MVP・単一ユーザー）
+- 背景: timestamptz への保存でタイムゾーン変換を行うと、入力時刻と表示時刻がずれ、
+  早朝の予定が前日カレンダーに入る等の off-by-one が起きうる。
+- 結論: `<input type="datetime-local">` の壁時計値をそのまま `...Z`（UTC）として保存し（`localInputToIso`）、
+  表示も UTC の時分を使う（`formatTimeUtc`）。日付バケットも UTC（`dateKeyFromIso`）。
+  これで「入力＝表示＝カレンダー上の日」が常に一致する。既存の月範囲（UTC基準）とも整合。
+- トレードオフ: 厳密な絶対時刻ではないが、単一ユーザーの個人利用では問題にならない。
+  将来の複数TZ/共有時に `Asia/Tokyo` ローカライズへ移行する（要 DECISIONS 追記）。
+
+## 2026-06-04 | Decision | 状態管理ライブラリは導入しない
+- 結論: グローバル状態ライブラリ（Redux/Zustand 等）は使わない。
+  サーバ状態は Server Components 取得 ＋ Server Action 後の `revalidatePath('/')` ＋ `router.refresh()`。
+  UI 状態（選択日・開いているダイアログ・表示月）は URL searchParams と局所的な useState のみ。
+
+## 2026-06-04 | Decision | 変更系UIは Server Actions を直接呼び、結果で toast / フィールドエラー表示
+- 結論: 各 feature に `actions.ts`（"use server"）を追加し、mutation をラップして Zod 検証・`revalidatePath`・
+  共通の `ActionState`（ok / error / fieldErrors）を返す。フォーム（RHF+zodResolver）はこれを呼び、
+  成功は sonner トースト、失敗はトースト/インラインで表示。削除は AlertDialog で確認。
+
+## 2026-06-04 | Note | lucide-react は当環境レジストリの 1.17.0 を採用
+- 当環境の npm では lucide-react@1.17.0 が latest。必要アイコンの named export を確認のうえ採用した。
+
+## 2026-06-04 | Note | E2E は認証不要範囲のみ実施（Supabase未起動のため）
+- スモークテスト（`scripts/smoke.mjs`）で「ログイン画面表示」「サインアップ画面表示」
+  「未認証で保護画面に入れない（/→/login リダイレクト）」を確認（PASS）。
+- 認証後の操作（カレンダー表示・日付選択・各フォーム起動・CRUD）は実 Supabase が必要なため自動E2E未実施。
+  ビルド・型・単体テストで担保し、手順は QA_CHECKLIST に記載。

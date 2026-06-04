@@ -32,6 +32,12 @@
 | react-hook-form / @hookform/resolvers | ^7.77.0 / ^5.4.0 | フォーム（UI フェーズで使用） |
 | eslint | ^9.39.4 | **9系に固定**（ESLint 10 は eslint-config-next 16 同梱プラグインと非互換。DECISIONS 参照） |
 | vitest | ^4.1.8 | 単体テスト |
+| @radix-ui/* | dialog/select/dropdown-menu/tabs/label/slot/alert-dialog | shadcn 互換UIの素 |
+| class-variance-authority / clsx / tailwind-merge | — | `cn()` とバリアント |
+| lucide-react | ^1.17.0 | アイコン |
+| sonner | ^2.0.7 | トースト通知 |
+
+> UI は shadcn/ui の規約に沿って `src/components/ui` に手動ベンダリング（レジストリCLIがネットワーク遮断のため）。詳細は DECISIONS.md。
 
 ## レイヤリング方針
 
@@ -104,15 +110,20 @@ src/
     globals.css
   features/
     auth/         queries.ts (getUser/Session/requireUser), actions.ts (login/signUp/logout), AuthForm.tsx
-    events/       queries.ts / mutations.ts
-    shifts/       queries.ts / mutations.ts / calc.ts(+calc.test.ts)   # 給与計算（純粋関数）
-    expenses/     queries.ts / mutations.ts
-    incomes/      queries.ts / mutations.ts
+    calendar/     calc.ts(+test) / CalendarGrid.tsx / DayDetailSheet.tsx / HomeClient.tsx / types.ts
+    events/       queries.ts / mutations.ts / actions.ts / EventFormDialog.tsx
+    shifts/       queries.ts / mutations.ts / actions.ts / calc.ts(+calc.test/preview.test) / ShiftFormDialog.tsx
+    expenses/     queries.ts / mutations.ts / actions.ts / ExpenseFormDialog.tsx
+    incomes/      queries.ts / mutations.ts / actions.ts / IncomeFormDialog.tsx
+    profile/      queries.ts / actions.ts / ProfileFormDialog.tsx
+    forms/        field.tsx / DeleteConfirm.tsx
     monthly-summary/
                   calc.ts(+calc.test.ts)   # 集計（純粋関数）
                   month-range.ts           # 月範囲ヘルパー
                   queries.ts               # 月データ取得→集計
                   settings.ts              # monthly_settings 取得/upsert
+                  actions.ts / SummaryBar.tsx / MonthlySettingFormDialog.tsx
+  components/ui/  # shadcn 互換プリミティブ（button/card/dialog/sheet/select/...）
   lib/
     supabase/     server.ts / client.ts / middleware.ts
     validation/   index.ts                 # Zod スキーマ（event/shift/expense/income/setting/credentials）

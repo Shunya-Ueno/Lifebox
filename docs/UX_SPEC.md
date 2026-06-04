@@ -127,3 +127,30 @@ LOVOT
 ```
 
 > ルーティングは最小限に保つ。カレンダー中心の単一画面体験を崩さない。
+
+---
+
+## 実装状況（2026-06-04・フロントエンドMVP完了）
+
+仕様→実装の対応:
+
+| 仕様 | 実装 |
+|---|---|
+| ホーム＝月間カレンダー | `(app)/page.tsx`（Server）→ `features/calendar/HomeClient.tsx`（Client） |
+| ヘッダー（名称/年月/前月/翌月/今日/ユーザーメニュー/ログアウト） | `HomeClient` ヘッダー部 + DropdownMenu |
+| コンパクト月間サマリー（月末予測残高を主役） | `features/monthly-summary/SummaryBar.tsx` + `summaryViewModel` |
+| 月間カレンダー（日別の予定ラベル・収入+・支出−） | `features/calendar/CalendarGrid.tsx`（自作・UTC基準） |
+| 選択日の詳細（Bottom Sheet/サイドパネル） | `features/calendar/DayDetailSheet.tsx`（`Sheet` がレスポンシブ） |
+| 各項目の編集・削除 | 各行の編集ボタン + `forms/DeleteConfirm.tsx`（AlertDialog 確認） |
+| 追加ボタン（FAB → 5択） | `HomeClient` の FAB + DropdownMenu（予定/シフト/支出/収入/月初残高） |
+| 予定/シフト/支出/収入フォーム | `*/XFormDialog.tsx`（RHF + Zod、Dialog） |
+| シフト給与のリアルタイムプレビュー | `ShiftFormDialog`（`useWatch` + `shiftIncomePreviewYen`） |
+| 月初残高設定 / 表示名 | `MonthlySettingFormDialog` / `profile/ProfileFormDialog` |
+| ローディング/空/保存中/エラー/成功/削除確認 | `loading.tsx` Skeleton / 各セクション空状態 / ボタン disabled / sonner トースト / AlertDialog |
+
+### 符号・色のルール（実装）
+- 収入は緑 + `+`、支出は赤 + `−`。色のみに依存せず符号と数値で判別可能。
+- 日曜=赤、土曜=青の曜日ヘッダー。今日は塗りつぶし丸、選択日はリング。
+
+### タイムゾーン（実装メモ）
+- 壁時計を UTC として保存・表示する MVP 方針（DECISIONS 参照）。入力＝表示＝カレンダー上の日が一致。

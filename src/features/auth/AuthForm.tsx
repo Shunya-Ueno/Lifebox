@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/features/auth/actions";
 
 type Props = {
@@ -18,41 +21,37 @@ export function AuthForm({ action, submitLabel }: Props) {
 
   return (
     <form action={formAction} className="flex w-full max-w-sm flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
-        メールアドレス
-        <input
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email">メールアドレス</Label>
+        <Input
+          id="email"
           type="email"
           name="email"
           required
           autoComplete="email"
-          className="rounded border border-gray-300 px-3 py-2"
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        パスワード（8文字以上）
-        <input
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="password">パスワード（8文字以上）</Label>
+        <Input
+          id="password"
           type="password"
           name="password"
           required
           minLength={8}
           autoComplete="current-password"
-          className="rounded border border-gray-300 px-3 py-2"
         />
-      </label>
+      </div>
 
       {state && !state.ok ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {state.error}
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded bg-black px-4 py-2 text-white disabled:opacity-50"
-      >
+      <Button type="submit" disabled={pending}>
         {pending ? "処理中…" : submitLabel}
-      </button>
+      </Button>
     </form>
   );
 }

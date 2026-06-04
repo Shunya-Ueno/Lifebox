@@ -10,6 +10,15 @@
 - [ ] ローカル Supabase 起動・migration 適用（**未実行**: Docker レジストリがネットワーク遮断）
 - [ ] DB スキーマからの型自動生成（**未実行**: 同上。`database.types.ts` は手書きで暫定対応）
 
+## フロントエンドフェーズの結果（2026-06-04）
+- [x] `npm run lint` 通過（警告0）
+- [x] `npm run typecheck` 通過
+- [x] `npm test` 通過（32件：給与計算・日別収入/支出・サマリー整形・給与プレビュー・月マトリクス等）
+- [x] `npm run build` 成功
+- [x] スモークテスト `npm run smoke` 通過（/login・/signup 表示、未認証 /→/login リダイレクト）
+- [ ] 認証後 E2E（カレンダー表示・日付選択・各フォーム起動・CRUD）… **未実行**: 実 Supabase が必要
+      （Docker レジストリ遮断のためローカル DB 不可）。ビルド・型・単体テストで担保。
+
 ## 0. コマンド検証（毎回）
 - [ ] `npm run lint` がエラーなく通る
 - [ ] `npm run typecheck`（または `npx tsc --noEmit`）が通る

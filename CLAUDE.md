@@ -218,12 +218,15 @@ npm test            # テストが存在する場合
 
 ## 13. 現状
 
-- **バックエンド基盤を実装済み**（2026-06-04）。
-  - Next.js 16 / React 19 / TS 6 / Tailwind 4 / Zod 4（pm: npm、ESLint は 9系に固定）。
-  - DB マイグレーション `supabase/migrations/0001_init.sql`（6テーブル・制約・index・RLS・updated_at/プロフィール自動作成トリガー）。
+- **バックエンド基盤 ＋ フロントエンド（MVP）を実装済み**（2026-06-04）。
+  - Next.js 16 / React 19 / TS 6 / Tailwind 4 / Zod 4 / RHF（pm: npm、ESLint は 9系に固定）。
+  - DB マイグレーション `supabase/migrations/0001_init.sql`（6テーブル・制約・index・RLS・トリガー）＋ ローカル用 `supabase/seed.sql`。
   - Supabase クライアント（server/client/middleware）・認証（signUp/login/logout・ルート保護）・環境変数検証。
-  - feature 単位のデータアクセス層、Zod バリデーション、給与計算・月間サマリー集計（純粋関数）、単体テスト18件。
-  - `lint` / `typecheck` / `test` / `build` はすべて通過。
-- **未実行**: ローカル Supabase 起動・migration 適用・型自動生成（Docker レジストリがネットワーク遮断のため）。
-  Docker 可能な環境で `npm run db:reset` → `npm run db:types` を実行すること（`docs/SETUP.md`）。
-- 次の着手内容（フロントエンド: カレンダー UI・各 CRUD フォーム）は `docs/IMPLEMENTATION_PLAN.md` の Phase 5〜7 を参照。
+  - feature 単位のデータアクセス層 ＋ Server Actions、Zod バリデーション、給与計算・月間サマリー集計（純粋関数）。
+  - **フロントエンド**: ログイン後ホーム＝月間カレンダー（自作）。コンパクト月間サマリー、日別詳細（Bottom Sheet/サイドパネル）、
+    予定/シフト/支出/収入の CRUD フォーム（シフトはリアルタイム給与プレビュー）、月初残高設定、表示名変更、FAB 追加メニュー。
+    shadcn/ui 互換コンポーネントを `src/components/ui` に手動ベンダリング（Radix + Tailwind v4 トークン）。トースト/Skeleton/空状態/削除確認あり。
+  - 単体テスト 32件。`lint` / `typecheck` / `test` / `build` 通過。スモークテスト（`scripts/smoke.mjs`）で認証ガードを確認。
+- **未実行**: ローカル Supabase 起動・migration 適用・型自動生成・認証後の E2E（Docker レジストリがネットワーク遮断のため）。
+  Docker 可能な環境で `npm run db:start` → `npm run db:reset` → `npm run db:types` を実行すること（`docs/SETUP.md`）。
+- デプロイ手順は `docs/DEPLOY.md`。次の拡張候補は `docs/IMPLEMENTATION_PLAN.md` 末尾を参照。

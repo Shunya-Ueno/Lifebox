@@ -1,7 +1,7 @@
 # SETUP.md — セットアップ手順
 
-> このドキュメントは、開発環境の立ち上げ手順。Phase 0〜1（`IMPLEMENTATION_PLAN.md`）で確定・更新する。
-> 現状リポジトリにはアプリケーションコードがまだ無いため、コマンドは着手時に安定版を確認して実行すること。
+> このドキュメントは、開発環境の立ち上げ手順。バックエンド基盤＋フロントエンド MVP は実装済み。
+> ローカル DB 起動には Docker（Supabase CLI）が必要。デプロイは `docs/DEPLOY.md`。
 
 ## 1. 前提
 
@@ -31,7 +31,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 npm install
 ```
 
-> shadcn/ui は UI フェーズで `npx shadcn@latest init` により導入予定（未導入）。
+> shadcn/ui は規約準拠で `src/components/ui` に手動ベンダリング済み（レジストリCLIがネットワーク遮断のため）。
+> ネットワーク許可環境では `npx shadcn@latest add <component>` で追加も可能（`components.json` 設定済み）。
 
 ## 4. Supabase セットアップ（Phase 1）
 
@@ -99,3 +100,14 @@ npm test            # vitest（単体テスト）
 
 - 認証情報（Supabase/Vercel）が無い → 止めてユーザーに依頼。
 - 仕様が曖昧 → MVP として妥当な仮定を置いて前進し、`DECISIONS.md` に記録。
+
+## 9. シード / スモークテスト（フロントエンドフェーズ追記）
+
+- **seed**: `supabase/seed.sql` がローカル `db:reset` 時に自動適用され、demo ユーザー
+  （`demo@example.com` / `password123`）と当月サンプルデータを投入する（local 専用・本番では使わない）。
+- **スモークテスト**（認証情報不要の範囲）:
+  ```bash
+  npm run build
+  PORT=3100 npm run start &     # 本番サーバ起動
+  npm run smoke                 # /login・/signup 表示と、未認証 /→/login リダイレクトを検証
+  ```
